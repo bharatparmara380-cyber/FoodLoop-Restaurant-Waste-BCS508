@@ -1,0 +1,1516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FoodLoop AI | Intelligent Restaurant Food Waste Prevention & Redistribution Network</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        slate: {
+                            750: '#293548',
+                            850: '#162032',
+                        },
+                        brand: {
+                            50: '#fef3c7',
+                            100: '#fde68a',
+                            500: '#f59e0b',
+                            600: '#d97706',
+                            700: '#b45309',
+                        },
+                        eco: {
+                            leaf: '#10b981',
+                            teal: '#14b8a6',
+                            dark: '#0f172a',
+                            card: '#1e293b',
+                            danger: '#ef4444'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Leaflet Map CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #020617;
+            color: #f1f5f9;
+        }
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #1e293b;
+            border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+        #map {
+            height: 500px;
+            border-radius: 0.75rem;
+            z-index: 10;
+        }
+        .leaflet-popup-content-wrapper {
+            background-color: #1e293b;
+            color: #f8fafc;
+            border-radius: 0.75rem;
+            border: 1px solid #334155;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+        }
+        .leaflet-popup-tip {
+            background-color: #1e293b;
+        }
+        .pulse-amber {
+            box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.7);
+            animation: pulse-amber-anim 1.8s infinite;
+        }
+        @keyframes pulse-amber-anim {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 10px rgba(245, 158, 11, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+        }
+        .toast-enter {
+            animation: slideInRight 0.3s ease-out forwards;
+        }
+        @keyframes slideInRight {
+            from { opacity: 0; transform: translateX(24px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-950 text-slate-100">
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-[9999] flex flex-col gap-2.5 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Top Navigation Header -->
+    <header class="border-b border-slate-800 bg-slate-900/95 backdrop-blur sticky top-0 z-50 px-4 lg:px-8 py-3.5">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-amber-500 to-emerald-400 flex items-center justify-center shadow-lg shadow-amber-500/20 shrink-0">
+                    <i class="fa-solid fa-bowl-food text-white text-lg"></i>
+                </div>
+                <div>
+                    <div class="flex items-center flex-wrap gap-2">
+                        <span class="text-xl font-bold tracking-tight bg-gradient-to-r from-amber-400 via-emerald-400 to-teal-200 bg-clip-text text-transparent">FoodLoop AI</span>
+                        <span class="text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded-full">Restaurant Zero-Waste v3.2</span>
+                    </div>
+                    <p class="text-xs text-slate-400 hidden sm:block">Intelligent Restaurant Food Waste Prevention &amp; Dynamic Surplus Rescue Network</p>
+                </div>
+            </div>
+
+            <!-- Subject Pill -->
+            <div class="hidden xl:flex items-center space-x-2 bg-slate-800/80 px-3 py-1.5 rounded-lg border border-slate-700 text-xs">
+                <span class="text-slate-400">Course:</span>
+                <span class="font-semibold text-slate-200">BCS508 (EVS &amp; E-Waste)</span>
+                <span class="text-slate-500">|</span>
+                <span class="text-amber-400 font-mono">Sem V (ISE/CSE)</span>
+            </div>
+
+            <!-- Tab Switcher -->
+            <nav class="flex items-center bg-slate-800/90 p-1 rounded-xl border border-slate-700/80 text-xs font-medium space-x-1 overflow-x-auto max-w-full custom-scrollbar">
+                <button onclick="switchTab('rescue')" id="tab-btn-rescue" class="tab-btn shrink-0 px-3.5 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-map-location-dot"></i> Live Rescue Map
+                </button>
+                <button onclick="switchTab('kitchen')" id="tab-btn-kitchen" class="tab-btn shrink-0 px-3.5 py-1.5 rounded-lg text-slate-400 hover:text-white transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-kitchen-set"></i> Kitchen Prep AI
+                </button>
+                <button onclick="switchTab('logistics')" id="tab-btn-logistics" class="tab-btn shrink-0 px-3.5 py-1.5 rounded-lg text-slate-400 hover:text-white transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-truck-fast"></i> Cold-Chain Dispatch
+                </button>
+                <button onclick="switchTab('biogas')" id="tab-btn-biogas" class="tab-btn shrink-0 px-3.5 py-1.5 rounded-lg text-slate-400 hover:text-white transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-recycle"></i> Biogas Diversion
+                </button>
+                <button onclick="switchTab('architecture')" id="tab-btn-architecture" class="tab-btn shrink-0 px-3.5 py-1.5 rounded-lg text-slate-400 hover:text-white transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-diagram-project"></i> Architecture &amp; Flow
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Top Environmental & Humanitarian Impact Ticker -->
+    <section class="bg-gradient-to-r from-emerald-950/60 via-slate-900 to-amber-950/60 border-b border-emerald-900/30 px-4 py-2.5">
+        <div class="max-w-7xl mx-auto grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-center">
+            <div class="bg-slate-800/50 p-2 rounded-lg border border-slate-800">
+                <div class="text-[11px] text-slate-400">Meals Rescued Today</div>
+                <div class="text-base font-bold text-emerald-400 flex items-center justify-center gap-1">
+                    <i class="fa-solid fa-utensils text-emerald-400 text-xs"></i> <span id="stat-meals">1,480</span> Meals
+                </div>
+            </div>
+            <div class="bg-slate-800/50 p-2 rounded-lg border border-slate-800">
+                <div class="text-[11px] text-slate-400">Surplus Food Diverted</div>
+                <div class="text-base font-bold text-amber-400 flex items-center justify-center gap-1">
+                    <i class="fa-solid fa-weight-scale text-amber-400 text-xs"></i> <span id="stat-food-kg">740</span> kg
+                </div>
+            </div>
+            <div class="bg-slate-800/50 p-2 rounded-lg border border-slate-800">
+                <div class="text-[11px] text-slate-400">Methane (CH<sub>4</sub>) Avoided</div>
+                <div class="text-base font-bold text-sky-400 flex items-center justify-center gap-1">
+                    <i class="fa-solid fa-cloud-arrow-down text-sky-400 text-xs"></i> <span id="stat-methane">1,850</span> kg CO<sub>2</sub>e
+                </div>
+            </div>
+            <div class="bg-slate-800/50 p-2 rounded-lg border border-slate-800">
+                <div class="text-[11px] text-slate-400">Virtual Water Saved</div>
+                <div class="text-base font-bold text-teal-400 flex items-center justify-center gap-1">
+                    <i class="fa-solid fa-droplet text-teal-400 text-xs"></i> <span id="stat-water">1.11M</span> Litres
+                </div>
+            </div>
+            <div class="bg-slate-800/50 p-2 rounded-lg border border-slate-800">
+                <div class="text-[11px] text-slate-400">Kitchen Overprep Cut</div>
+                <div class="text-base font-bold text-purple-400 flex items-center justify-center gap-1">
+                    <i class="fa-solid fa-arrow-trend-down text-purple-400 text-xs"></i> <span>-64.5%</span>
+                </div>
+            </div>
+            <div class="bg-slate-800/50 p-2 rounded-lg border border-slate-800">
+                <div class="text-[11px] text-slate-400">FSSAI Safety Compliance</div>
+                <div class="text-base font-bold text-emerald-400 flex items-center justify-center gap-1">
+                    <i class="fa-solid fa-circle-check text-emerald-400 text-xs"></i> <span>100% Tested</span>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Main Content Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-4 lg:p-6">
+
+        <!-- ========================================== -->
+        <!-- TAB 1: LIVE SURPLUS & NGO RESCUE MAP      -->
+        <!-- ========================================== -->
+        <div id="tab-rescue" class="tab-content block space-y-6">
+            <div class="flex flex-col lg:flex-row gap-6">
+                <!-- Left: Interactive GIS Map -->
+                <div class="lg:w-2/3 bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl flex flex-col">
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800">
+                        <div class="flex items-center space-x-2">
+                            <i class="fa-solid fa-map-location text-emerald-400 text-sm"></i>
+                            <h2 class="font-bold text-slate-100 text-base">Hyperlocal Restaurant Surplus &amp; NGO Network</h2>
+                        </div>
+                        <div class="flex items-center flex-wrap gap-2">
+                            <span id="ev-live-badge" class="inline-flex items-center gap-1.5 text-xs text-slate-300 bg-slate-800 px-2.5 py-1 rounded-md border border-slate-700">
+                                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Active Grid Live
+                            </span>
+                            <button onclick="simulateSurgeDonation()" class="bg-amber-600 hover:bg-amber-500 text-white text-xs px-3 py-1.5 rounded-lg font-medium flex items-center gap-1.5 transition shadow-sm">
+                                <i class="fa-solid fa-plus"></i> Simulate Banquet Surplus
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="relative mt-3">
+                        <div id="map"></div>
+                        <!-- Legend Overlay -->
+                        <div class="absolute bottom-3 left-3 z-[1000] bg-slate-900/92 backdrop-blur border border-slate-700/80 p-2.5 rounded-xl text-xs space-y-1.5 shadow-lg">
+                            <div class="font-bold text-slate-300 mb-1">Grid Legend</div>
+                            <div class="flex items-center gap-2">
+                                <span class="w-3 h-3 rounded-full bg-amber-500"></span>
+                                <span class="text-slate-300">Restaurant Surplus Donor</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span class="w-3 h-3 rounded-full bg-emerald-500"></span>
+                                <span class="text-slate-300">NGO Shelter / Charity Receiver</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span class="w-3 h-3 rounded-full bg-sky-500"></span>
+                                <span class="text-slate-300">Bio-Methanation Plant</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span class="w-3 h-3 rounded-full bg-teal-400 border border-white"></span>
+                                <span class="text-slate-300">EV Cold-Chain Rescue Van</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 pt-3 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
+                        <div class="text-slate-400 flex items-center gap-2">
+                            <i class="fa-solid fa-bolt text-amber-400"></i>
+                            <span>Quick Dispatch Actions:</span>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <button onclick="dispatchRescueRun()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-2 rounded-lg transition font-semibold flex items-center gap-1.5 shadow-lg shadow-emerald-600/20">
+                                <i class="fa-solid fa-van-shuttle"></i> Auto-Match &amp; Dispatch EV Rescue Van
+                            </button>
+                            <button onclick="resetRescueData()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 px-3.5 py-2 rounded-lg transition flex items-center gap-1.5">
+                                <i class="fa-solid fa-rotate-left"></i> Reset Fleet
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Live Grid Activity Feed -->
+                    <div class="mt-4 bg-slate-950/70 border border-slate-800 rounded-xl p-3">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                                <i class="fa-solid fa-wave-square text-emerald-400"></i> Live Telemetry &amp; Dispatch Log
+                            </span>
+                            <span class="text-[10px] font-mono text-slate-500">MQTT / FastAPI Stream</span>
+                        </div>
+                        <div id="activity-log" class="space-y-1.5 max-h-24 overflow-y-auto custom-scrollbar text-xs">
+                            <!-- Populated via JS -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right: Selected Node Inspector & Pending Surplus Queue -->
+                <div class="lg:w-1/3 flex flex-col space-y-4">
+                    <!-- Dynamic Inspector Card -->
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl">
+                        <div class="flex items-center justify-between mb-3">
+                            <h3 class="font-bold text-slate-100 text-sm flex items-center gap-2">
+                                <i id="node-header-icon" class="fa-solid fa-utensils text-amber-400"></i>
+                                <span id="node-header-title">Active Surplus Listing</span>
+                            </h3>
+                            <span id="node-badge" class="text-xs font-mono bg-amber-500/10 text-amber-400 border border-amber-500/20 px-2 py-0.5 rounded">REST-01</span>
+                        </div>
+
+                        <div id="donor-detail-card" class="space-y-3">
+                            <div>
+                                <h4 id="node-name" class="font-bold text-slate-100 text-base">Royal Biryani Grand Banquet</h4>
+                                <div class="text-xs text-slate-400" id="node-zone">Indiranagar 100ft Road (Commercial Hub)</div>
+                            </div>
+
+                            <!-- Restaurant View -->
+                            <div id="inspector-restaurant" class="space-y-3">
+                                <div class="bg-slate-800/70 p-3 rounded-xl border border-slate-750 space-y-2 text-xs">
+                                    <div class="flex justify-between">
+                                        <span class="text-slate-400">Surplus Food Quantity:</span>
+                                        <span id="node-qty" class="font-bold text-emerald-400 text-sm">42 kg (~84 Meals)</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span class="text-slate-400">Cuisine &amp; Diet Category:</span>
+                                        <span id="node-food" class="font-medium text-slate-200">Veg Pulao + Paneer Curry</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span class="text-slate-400">Prepared Time:</span>
+                                        <span id="node-prep-time" class="font-medium text-slate-200">1:15 PM (Cooked Today)</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span class="text-slate-400">FSSAI Safe Window:</span>
+                                        <span id="node-expiry" class="font-bold text-rose-400">1 hr 45m remaining</span>
+                                    </div>
+                                </div>
+
+                                <!-- Smart Food Container Telemetry -->
+                                <div class="bg-slate-800/40 p-3 rounded-xl border border-slate-800 space-y-2">
+                                    <div class="text-[11px] font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
+                                        <i class="fa-solid fa-temperature-arrow-down text-sky-400"></i> Smart Insulated Box Telemetry
+                                    </div>
+                                    <div class="grid grid-cols-2 gap-2 text-xs">
+                                        <div class="bg-slate-800/80 p-2 rounded-lg">
+                                            <span class="text-slate-400 block text-[10px]">Temp (DHT22):</span>
+                                            <span id="node-temp" class="font-semibold text-emerald-400">63.5 &deg;C (Hot Safe)</span>
+                                        </div>
+                                        <div class="bg-slate-800/80 p-2 rounded-lg">
+                                            <span class="text-slate-400 block text-[10px]">Freshness Gas (MQ-135):</span>
+                                            <span id="node-gas" class="font-semibold text-emerald-400">0.08 ppm (Fresh)</span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- NGO Target Selector -->
+                                <div class="space-y-2">
+                                    <label for="ngo-select" class="block text-[11px] text-slate-400 font-medium">Assign Receiving NGO Shelter:</label>
+                                    <select id="ngo-select" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-500">
+                                        <option value="Aashraya Orphanage &amp; Child Care">Aashraya Orphanage &amp; Child Care (1.1 km)</option>
+                                        <option value="Karuna Elderly Care Shelter">Karuna Elderly Care Shelter (1.8 km)</option>
+                                        <option value="Sneha Deep Community Night Shelter">Sneha Deep Community Night Shelter (1.4 km)</option>
+                                    </select>
+                                    <button id="claim-btn" onclick="claimSurplusAction()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-2 transition shadow-lg shadow-emerald-600/20">
+                                        <i class="fa-solid fa-hand-holding-hand"></i> <span id="claim-btn-text">Claim &amp; Dispatch Insulated Van</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- NGO / Biogas Alternate Inspector View -->
+                            <div id="inspector-other" class="hidden space-y-3">
+                                <div class="bg-slate-800/70 p-3 rounded-xl border border-slate-750 space-y-2 text-xs">
+                                    <div class="flex justify-between">
+                                        <span class="text-slate-400" id="other-label-1">Shelter Need:</span>
+                                        <span id="other-val-1" class="font-bold text-emerald-400">--</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span class="text-slate-400" id="other-label-2">Capacity:</span>
+                                        <span id="other-val-2" class="font-medium text-slate-200">--</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span class="text-slate-400" id="other-label-3">Status / Output:</span>
+                                        <span id="other-val-3" class="font-medium text-sky-400">--</span>
+                                    </div>
+                                </div>
+                                <button onclick="selectEntity('REST-01')" class="w-full bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-semibold py-2 px-3 rounded-xl text-xs transition">
+                                    <i class="fa-solid fa-arrow-left mr-1"></i> Back to Surplus Restaurants
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Surplus Queue List -->
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl flex-1 flex flex-col">
+                        <h3 class="font-bold text-slate-100 text-sm mb-2 flex items-center justify-between">
+                            <span><i class="fa-solid fa-clock text-amber-400 mr-1.5"></i> Pending Surplus Queue</span>
+                            <span class="text-[11px] text-slate-400">Click row to inspect</span>
+                        </h3>
+                        <div class="overflow-y-auto max-h-56 custom-scrollbar pr-1">
+                            <table class="w-full text-left text-xs">
+                                <thead class="text-slate-400 border-b border-slate-800 sticky top-0 bg-slate-900">
+                                    <tr>
+                                        <th class="pb-2">Source</th>
+                                        <th class="pb-2">Surplus</th>
+                                        <th class="pb-2">Window</th>
+                                        <th class="pb-2 text-right">Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="surplus-table-body" class="divide-y divide-slate-800/60">
+                                    <!-- Populated via JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Mini Analytics Charts -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 h-56 flex flex-col">
+                    <h4 class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                        <i class="fa-solid fa-chart-line text-emerald-400"></i> Rescued Food Volume (Last 7 Days)
+                    </h4>
+                    <div class="flex-1 relative min-h-0">
+                        <canvas id="chart-rescue-trend"></canvas>
+                    </div>
+                </div>
+                <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 h-56 flex flex-col">
+                    <h4 class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                        <i class="fa-solid fa-cloud-arrow-down text-sky-400"></i> Methane Avoided (kg CO<sub>2</sub>e)
+                    </h4>
+                    <div class="flex-1 relative min-h-0">
+                        <canvas id="chart-methane-avoided"></canvas>
+                    </div>
+                </div>
+                <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 h-56 flex flex-col">
+                    <h4 class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                        <i class="fa-solid fa-pie-chart text-amber-400"></i> Food Waste Stream Breakdown
+                    </h4>
+                    <div class="flex-1 relative min-h-0">
+                        <canvas id="chart-waste-breakdown"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- TAB 2: AI KITCHEN PREP DEMAND FORECASTER  -->
+        <!-- ========================================== -->
+        <div id="tab-kitchen" class="tab-content hidden space-y-6">
+            <div class="bg-gradient-to-r from-slate-900 via-slate-850 to-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl">
+                <div class="max-w-3xl">
+                    <div class="inline-flex items-center gap-2 bg-amber-500/10 text-amber-400 text-xs px-3 py-1 rounded-full border border-amber-500/20 mb-3">
+                        <i class="fa-solid fa-brain"></i> Level 1 Source Reduction: Predictive Machine Learning
+                    </div>
+                    <h2 class="text-2xl font-bold text-white tracking-tight">AI Kitchen Prep &amp; Overproduction Forecaster</h2>
+                    <p class="text-slate-300 text-sm mt-1.5 leading-relaxed">
+                        Under the EPA Food Recovery Hierarchy, <strong>Source Reduction</strong> is the #1 most effective environmental intervention.
+                        Most restaurant food waste occurs because chefs prepare fixed buffet safety buffers without demand telemetry.
+                        <strong>FoodLoop AI</strong> uses Random Forest &amp; LSTM demand forecasting to prescribe exact morning batch quotas, cutting surplus waste by up to 88.5% on volatile weekdays.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Interactive Forecaster Simulator -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-5">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+                    <div>
+                        <h3 class="font-bold text-slate-100 text-base flex items-center gap-2">
+                            <i class="fa-solid fa-sliders text-amber-400"></i> Interactive Kitchen Prep Forecast Simulator
+                        </h3>
+                        <p class="text-xs text-slate-400">Adjust service parameters to compare Conventional Guesswork vs. FoodLoop AI Batch Prescription</p>
+                    </div>
+                    <span class="text-xs font-mono bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2.5 py-1 rounded-md">Model: RandomForestRegressor (R&sup2; = 0.94)</span>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4 text-xs">
+                    <div>
+                        <label class="block text-slate-400 mb-1.5 font-medium">Day of Week</label>
+                        <select id="sim-day" onchange="updateKitchenForecast()" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-slate-200">
+                            <option value="0.82">Tuesday (Low Walk-in Dip)</option>
+                            <option value="0.88">Wednesday (Midweek Normal)</option>
+                            <option value="0.95">Thursday (Corporate Lunch)</option>
+                            <option value="1.15">Friday (Weekend Kickoff)</option>
+                            <option value="1.30">Saturday (Peak Dinner Rush)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-slate-400 mb-1.5 font-medium">Weather Forecast</label>
+                        <select id="sim-weather" onchange="updateKitchenForecast()" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-slate-200">
+                            <option value="0.85">Heavy Rain (-15% Dine-in)</option>
+                            <option value="1.00">Clear / Pleasant</option>
+                            <option value="0.93">Extreme Heatwave (-7%)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-slate-400 mb-1.5 font-medium">Local Area Event</label>
+                        <select id="sim-event" onchange="updateKitchenForecast()" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-slate-200">
+                            <option value="0.92">Tech Park WFH / Holiday</option>
+                            <option value="1.00">Standard Business Day</option>
+                            <option value="1.18">Local Banquet / Festival</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-slate-400 mb-1.5 font-medium">Base Kitchen Capacity: <span id="sim-cap-label" class="text-amber-400 font-bold">320 portions</span></label>
+                        <input id="sim-cap" type="range" min="150" max="600" step="10" value="320" oninput="updateKitchenForecast()" class="w-full accent-emerald-500 mt-2 cursor-pointer">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Side by Side Kitchen Comparison -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Conventional Guesswork -->
+                <div class="bg-slate-900 border border-rose-900/40 rounded-2xl p-5 shadow-xl">
+                    <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+                        <span class="text-xs font-bold uppercase tracking-wider text-rose-400 flex items-center gap-1.5">
+                            <i class="fa-solid fa-triangle-exclamation"></i> Conventional Restaurant Practice
+                        </span>
+                        <span class="bg-rose-500/10 text-rose-400 text-xs px-2.5 py-0.5 rounded border border-rose-500/20">Excess Waste</span>
+                    </div>
+                    <h3 id="conv-title" class="text-lg font-bold text-slate-100 mt-2">Unassisted "Gut Feeling" Prep (320 Portions)</h3>
+                    <p class="text-xs text-slate-400 mt-1">Kitchen staff cooks fixed large safety buffers to avoid running out of popular items during peak dinner service.</p>
+
+                    <div class="grid grid-cols-2 gap-3 my-4">
+                        <div class="bg-slate-800/60 p-3 rounded-xl border border-slate-800">
+                            <div class="text-[11px] text-slate-400">Actual Customers Served</div>
+                            <div id="conv-orders" class="text-xl font-bold text-slate-200">205 Orders</div>
+                        </div>
+                        <div class="bg-slate-800/60 p-3 rounded-xl border border-slate-800">
+                            <div class="text-[11px] text-slate-400">Excess Unsold Portions</div>
+                            <div id="conv-waste" class="text-xl font-bold text-rose-400">115 Portions (57.5 kg)</div>
+                        </div>
+                        <div class="bg-slate-800/60 p-3 rounded-xl border border-slate-800">
+                            <div class="text-[11px] text-slate-400">Food Input Cost Wasted</div>
+                            <div id="conv-cost" class="text-xl font-bold text-rose-400">&#8377;8,050 / day</div>
+                        </div>
+                        <div class="bg-slate-800/60 p-3 rounded-xl border border-slate-800">
+                            <div class="text-[11px] text-slate-400">Landfill Carbon Impact</div>
+                            <div id="conv-carbon" class="text-xl font-bold text-rose-400">143.8 kg CO<sub>2</sub>e</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- AI Forecasted -->
+                <div class="bg-slate-900 border border-emerald-800/50 rounded-2xl p-5 shadow-xl">
+                    <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+                        <span class="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i> FoodLoop AI Optimized Kitchen
+                        </span>
+                        <span id="ai-reduction-badge" class="bg-emerald-500/10 text-emerald-400 text-xs px-2.5 py-0.5 rounded border border-emerald-500/20 font-semibold">-88.5% Waste</span>
+                    </div>
+                    <h3 id="ai-title" class="text-lg font-bold text-slate-100 mt-2">AI ML-Driven Dynamic Prep (215 Portions)</h3>
+                    <p class="text-xs text-slate-400 mt-1">Model factors in day-of-week demand, weather conditions, and local tech park trends to prescribe lean batch quotas.</p>
+
+                    <div class="grid grid-cols-2 gap-3 my-4">
+                        <div class="bg-slate-800/60 p-3 rounded-xl border border-slate-800">
+                            <div class="text-[11px] text-slate-400">Actual Customers Served</div>
+                            <div id="ai-orders" class="text-xl font-bold text-slate-200">205 Orders</div>
+                        </div>
+                        <div class="bg-slate-800/60 p-3 rounded-xl border border-slate-800">
+                            <div class="text-[11px] text-slate-400">Lean Buffer Surplus</div>
+                            <div id="ai-waste" class="text-xl font-bold text-emerald-400">10 Portions (5.0 kg)</div>
+                        </div>
+                        <div class="bg-slate-800/60 p-3 rounded-xl border border-slate-800">
+                            <div class="text-[11px] text-slate-400">Ingredient Cost Saved</div>
+                            <div id="ai-saved" class="text-xl font-bold text-emerald-400">&#8377;7,350 saved</div>
+                        </div>
+                        <div class="bg-slate-800/60 p-3 rounded-xl border border-slate-800">
+                            <div class="text-[11px] text-slate-400">Landfill Carbon Averted</div>
+                            <div id="ai-carbon" class="text-xl font-bold text-emerald-400">131.3 kg CO<sub>2</sub>e</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Weekly Comparison Chart -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl">
+                <h4 class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3 flex items-center gap-1.5">
+                    <i class="fa-solid fa-chart-column text-amber-400"></i> 7-Day Kitchen Waste Comparison: Conventional Guesswork vs. FoodLoop AI (kg/day)
+                </h4>
+                <div class="h-64 relative">
+                    <canvas id="chart-kitchen-comparison"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- TAB 3: DYNAMIC COLD-CHAIN ROUTING        -->
+        <!-- ========================================== -->
+        <div id="tab-logistics" class="tab-content hidden space-y-6">
+            <div class="bg-gradient-to-r from-slate-900 via-slate-850 to-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl">
+                <div class="max-w-3xl">
+                    <div class="inline-flex items-center gap-2 bg-teal-500/10 text-teal-400 text-xs px-3 py-1 rounded-full border border-teal-500/20 mb-3">
+                        <i class="fa-solid fa-truck-ramp-box"></i> Level 2 Rescue: Time-Critical Perishable Logistics
+                    </div>
+                    <h2 class="text-2xl font-bold text-white tracking-tight">AI Time-Constrained Food Rescue Routing (TSP-TW)</h2>
+                    <p class="text-slate-300 text-sm mt-1.5 leading-relaxed">
+                        Cooked restaurant food carries a strict 4-hour microbial safety limit (FSSAI compliance).
+                        Our dynamic Traveling Salesperson with Time Windows (TSP-TW) solver bundles multiple restaurant pickups and shelter drop-offs into one optimal electric vehicle (EV) route, preventing spoilage with zero tailpipe emissions.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Route Efficiency Comparison -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+                    <div class="text-xs text-slate-400">Multi-Stop Optimized Distance</div>
+                    <div class="text-2xl font-bold text-emerald-400 mt-1">14.66 km <span class="text-xs text-slate-400 font-normal">vs 36.2 km unbundled</span></div>
+                    <div class="text-[11px] text-emerald-400 mt-1"><i class="fa-solid fa-arrow-down mr-1"></i>59.5% route distance reduction</div>
+                </div>
+                <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+                    <div class="text-xs text-slate-400">Insulated Box Chamber Temp</div>
+                    <div id="coldchain-live-temp" class="text-2xl font-bold text-amber-400 mt-1">63.5 &deg;C <span class="text-xs text-emerald-400 font-normal">(Hot-Chain Compliant)</span></div>
+                    <div class="text-[11px] text-slate-400 mt-1">DHT22 + MQ-135 continuous telemetry</div>
+                </div>
+                <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+                    <div class="text-xs text-slate-400">Tailpipe Transport Emissions</div>
+                    <div class="text-2xl font-bold text-teal-400 mt-1">0.0 kg CO<sub>2</sub></div>
+                    <div class="text-[11px] text-slate-400 mt-1">100% Battery-Electric Cargo Van</div>
+                </div>
+            </div>
+
+            <!-- Route Sequence Display -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h3 class="font-bold text-slate-100 text-base flex items-center gap-2">
+                            <i class="fa-solid fa-route text-emerald-400"></i> EV Food Rescue Van #KA-03-EV-7721 (Mission #RM-44)
+                        </h3>
+                        <p class="text-xs text-slate-400">Optimized multi-pickup delivery sequence within FSSAI 4-hour freshness deadlines</p>
+                    </div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span id="mission-status-pill" class="bg-emerald-500/10 text-emerald-400 text-xs px-3 py-1.5 rounded-full border border-emerald-500/20 font-mono">Total Time: 58 mins | Ready</span>
+                        <button onclick="simulateColdChainMission()" id="btn-sim-mission" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-3.5 py-1.5 rounded-lg flex items-center gap-1.5 transition">
+                            <i class="fa-solid fa-play"></i> Simulate Live Execution
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Mission Progress Bar -->
+                <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
+                    <div id="mission-progress-bar" class="bg-gradient-to-r from-amber-500 to-emerald-500 h-2 rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-xs text-left">
+                        <thead class="bg-slate-800/80 text-slate-400 border-b border-slate-700">
+                            <tr>
+                                <th class="p-3">Stop #</th>
+                                <th class="p-3">Stop Location</th>
+                                <th class="p-3">Action</th>
+                                <th class="p-3">Food Item / Quantity</th>
+                                <th class="p-3">Freshness Window</th>
+                                <th class="p-3">Arrival ETA</th>
+                                <th class="p-3 text-right">Telemetry State</th>
+                            </tr>
+                        </thead>
+                        <tbody id="logistics-table-body" class="divide-y divide-slate-800">
+                            <!-- Populated via JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- TAB 4: BIOGAS & COMPOST DIVERSION        -->
+        <!-- ========================================== -->
+        <div id="tab-biogas" class="tab-content hidden space-y-6">
+            <div class="bg-gradient-to-r from-slate-900 via-slate-850 to-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl">
+                <div class="max-w-3xl">
+                    <div class="inline-flex items-center gap-2 bg-emerald-500/10 text-emerald-400 text-xs px-3 py-1 rounded-full border border-emerald-500/20 mb-3">
+                        <i class="fa-solid fa-fire-flame-simple"></i> Level 3 Circular Economy: Biomethanation
+                    </div>
+                    <h2 class="text-2xl font-bold text-white tracking-tight">Inedible Waste-to-Biogas &amp; Organic Fertilizer Loop</h2>
+                    <p class="text-slate-300 text-sm mt-1.5 leading-relaxed">
+                        Food scraps unsuitable for human consumption (vegetable trimmings, peels, plate scrapings, expired dairy) must NEVER enter open municipal landfills.
+                        <strong>FoodLoop AI</strong> automatically routes these inedible organic streams to decentralized anaerobic bio-digesters, converting potential methane pollution into clean cooking gas and nutrient-rich organic fertilizer.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Interactive Biogas Yield Calculator -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+                    <div>
+                        <h3 class="font-bold text-slate-100 text-base flex items-center gap-2">
+                            <i class="fa-solid fa-calculator text-emerald-400"></i> Anaerobic Bio-Digester Yield Simulator
+                        </h3>
+                        <p class="text-xs text-slate-400">Slide to adjust daily inedible kitchen scraps diverted across partner restaurants</p>
+                    </div>
+                    <div class="text-sm font-bold text-amber-400 bg-amber-500/10 border border-amber-500/20 px-3 py-1 rounded-lg">
+                        Input: <span id="bio-input-kg">320</span> kg / day
+                    </div>
+                </div>
+                <input id="bio-slider" type="range" min="50" max="1000" step="10" value="320" oninput="updateBiogasSim()" class="w-full accent-emerald-500 cursor-pointer">
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+                <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+                    <div class="text-slate-400 text-xs mb-1">Inedible Scraps Diverted</div>
+                    <div id="bio-scraps-val" class="text-2xl font-bold text-amber-400">320 kg</div>
+                    <div class="text-[11px] text-slate-500 mt-1">From 18 partner kitchens</div>
+                </div>
+                <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+                    <div class="text-slate-400 text-xs mb-1">Renewable Biogas Generated</div>
+                    <div id="bio-gas-val" class="text-2xl font-bold text-emerald-400">22.4 m&sup3;</div>
+                    <div id="bio-lpg-sub" class="text-[11px] text-slate-500 mt-1">Equivalent to 9.8 kg LPG</div>
+                </div>
+                <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+                    <div class="text-slate-400 text-xs mb-1">Organic Bio-Fertilizer</div>
+                    <div id="bio-fert-val" class="text-2xl font-bold text-teal-400">144 kg</div>
+                    <div class="text-[11px] text-slate-500 mt-1">Distributed to local urban farms</div>
+                </div>
+                <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+                    <div class="text-slate-400 text-xs mb-1">Clean Power / CO<sub>2</sub>e Saved</div>
+                    <div id="bio-co2-val" class="text-2xl font-bold text-purple-400">800 kg CO<sub>2</sub>e</div>
+                    <div id="bio-kwh-sub" class="text-[11px] text-slate-500 mt-1">~44.8 kWh clean energy</div>
+                </div>
+            </div>
+
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl">
+                <h4 class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3 flex items-center gap-1.5">
+                    <i class="fa-solid fa-fire text-emerald-400"></i> Monthly Biomethanation Output vs. Fossil LPG Offset
+                </h4>
+                <div class="h-60 relative">
+                    <canvas id="chart-biogas-yield"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- TAB 5: SYSTEM ARCHITECTURE & FLOWCHART    -->
+        <!-- ========================================== -->
+        <div id="tab-architecture" class="tab-content hidden space-y-6">
+            <div class="bg-gradient-to-r from-slate-900 via-slate-850 to-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl">
+                <div class="max-w-4xl">
+                    <div class="inline-flex items-center gap-2 bg-amber-500/10 text-amber-400 text-xs px-3 py-1 rounded-full border border-amber-500/20 mb-3">
+                        <i class="fa-solid fa-network-wired"></i> Technical Blueprint for BCS508 Submission
+                    </div>
+                    <h2 class="text-2xl font-bold text-white tracking-tight">System Architecture &amp; End-to-End Workflow</h2>
+                    <p class="text-slate-300 text-sm mt-1.5 leading-relaxed">
+                        Comprehensive 5-tier cyber-physical architecture connecting commercial restaurant kitchens, IoT smart food containers, cloud matching algorithms, dynamic routing engines, and community beneficiaries.
+                    </p>
+                </div>
+            </div>
+
+            <!-- 5-Tier Architecture Graphic -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-6">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+                    <h3 class="font-bold text-slate-100 text-base flex items-center gap-2">
+                        <i class="fa-solid fa-layer-group text-amber-400"></i> 5-Tier System Architecture
+                    </h3>
+                    <span class="text-xs text-slate-400">Conforming to FSSAI Safe Food Donation Regulations</span>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-5 gap-3">
+                    <!-- Layer 1 -->
+                    <div class="bg-slate-850 border border-slate-700/80 rounded-xl p-4 flex flex-col">
+                        <div class="text-xs font-bold text-amber-400 uppercase tracking-wider mb-2">Layer 1: Kitchen IoT</div>
+                        <div class="text-sm font-bold text-white mb-2">Perception &amp; Sensing</div>
+                        <ul class="text-xs text-slate-300 space-y-2 flex-1">
+                            <li><i class="fa-solid fa-check text-amber-400 text-[10px] mr-1"></i> Smart Scales (HX711 Load Cell)</li>
+                            <li><i class="fa-solid fa-check text-amber-400 text-[10px] mr-1"></i> Food Chamber Temp (DHT22)</li>
+                            <li><i class="fa-solid fa-check text-amber-400 text-[10px] mr-1"></i> Spoilage Gas VOC (MQ-135)</li>
+                            <li><i class="fa-solid fa-check text-amber-400 text-[10px] mr-1"></i> POS Inventory Logs / ERP API</li>
+                        </ul>
+                    </div>
+
+                    <!-- Layer 2 -->
+                    <div class="bg-slate-850 border border-slate-700/80 rounded-xl p-4 flex flex-col">
+                        <div class="text-xs font-bold text-sky-400 uppercase tracking-wider mb-2">Layer 2: Network</div>
+                        <div class="text-sm font-bold text-white mb-2">Secure Connectivity</div>
+                        <ul class="text-xs text-slate-300 space-y-2 flex-1">
+                            <li><i class="fa-solid fa-check text-sky-400 text-[10px] mr-1"></i> MQTT Protocol (Lightweight)</li>
+                            <li><i class="fa-solid fa-check text-sky-400 text-[10px] mr-1"></i> HTTPS Webhook Broadcasts</li>
+                            <li><i class="fa-solid fa-check text-sky-400 text-[10px] mr-1"></i> 4G / Wi-Fi ESP32 Bus</li>
+                            <li><i class="fa-solid fa-check text-sky-400 text-[10px] mr-1"></i> TLS 1.3 Payload Encryption</li>
+                        </ul>
+                    </div>
+
+                    <!-- Layer 3 -->
+                    <div class="bg-slate-850 border border-slate-700/80 rounded-xl p-4 flex flex-col">
+                        <div class="text-xs font-bold text-purple-400 uppercase tracking-wider mb-2">Layer 3: Cloud</div>
+                        <div class="text-sm font-bold text-white mb-2">Platform &amp; Storage</div>
+                        <ul class="text-xs text-slate-300 space-y-2 flex-1">
+                            <li><i class="fa-solid fa-check text-purple-400 text-[10px] mr-1"></i> FastAPI Cloud Backend</li>
+                            <li><i class="fa-solid fa-check text-purple-400 text-[10px] mr-1"></i> PostgreSQL + PostGIS (Spatial)</li>
+                            <li><i class="fa-solid fa-check text-purple-400 text-[10px] mr-1"></i> Redis Live Order Cache</li>
+                            <li><i class="fa-solid fa-check text-purple-400 text-[10px] mr-1"></i> Push Notification Engine</li>
+                        </ul>
+                    </div>
+
+                    <!-- Layer 4 -->
+                    <div class="bg-slate-850 border border-slate-700/80 rounded-xl p-4 flex flex-col">
+                        <div class="text-xs font-bold text-emerald-400 uppercase tracking-wider mb-2">Layer 4: AI &amp; ML</div>
+                        <div class="text-sm font-bold text-white mb-2">Decision Intelligence</div>
+                        <ul class="text-xs text-slate-300 space-y-2 flex-1">
+                            <li><i class="fa-solid fa-check text-emerald-400 text-[10px] mr-1"></i> Random Forest (Prep Predictor)</li>
+                            <li><i class="fa-solid fa-check text-emerald-400 text-[10px] mr-1"></i> TSP-TW Routing Optimizer</li>
+                            <li><i class="fa-solid fa-check text-emerald-400 text-[10px] mr-1"></i> Spoilage Time-to-Expiry Calc</li>
+                            <li><i class="fa-solid fa-check text-emerald-400 text-[10px] mr-1"></i> Methane &amp; CO<sub>2</sub>e Offset Model</li>
+                        </ul>
+                    </div>
+
+                    <!-- Layer 5 -->
+                    <div class="bg-slate-850 border border-slate-700/80 rounded-xl p-4 flex flex-col">
+                        <div class="text-xs font-bold text-teal-400 uppercase tracking-wider mb-2">Layer 5: Frontends</div>
+                        <div class="text-sm font-bold text-white mb-2">User Applications</div>
+                        <ul class="text-xs text-slate-300 space-y-2 flex-1">
+                            <li><i class="fa-solid fa-check text-teal-400 text-[10px] mr-1"></i> Chef Tablet Kitchen Assistant</li>
+                            <li><i class="fa-solid fa-check text-teal-400 text-[10px] mr-1"></i> NGO Shelter Hunger Dashboard</li>
+                            <li><i class="fa-solid fa-check text-teal-400 text-[10px] mr-1"></i> EV Rescue Driver Navigation</li>
+                            <li><i class="fa-solid fa-check text-teal-400 text-[10px] mr-1"></i> ESG Impact Reporting</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Workflow Pipeline: Input -> Processing -> Output -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-5">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+                    <h3 class="font-bold text-slate-100 text-base flex items-center gap-2">
+                        <i class="fa-solid fa-arrows-split-up-and-left text-teal-400"></i> Workflow Pipeline: Input &rarr; Processing &rarr; Output
+                    </h3>
+                    <span class="text-xs font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">Assignment Core Criterion</span>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div class="bg-slate-800/60 border border-slate-700/80 rounded-xl p-5 relative">
+                        <div class="w-8 h-8 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center font-bold mb-3">1</div>
+                        <h4 class="text-base font-bold text-amber-400 mb-2">INPUT DATA</h4>
+                        <div class="text-xs text-slate-300 space-y-2">
+                            <p><strong>1. Kitchen Data:</strong> Prep batch logs, historical customer orders, smart scale surplus weights (kg), cooked timestamp.</p>
+                            <p><strong>2. Telemetry Data:</strong> Insulated food storage temperature (&deg;C), humidity, MQ-135 food spoilage VOC gas levels.</p>
+                            <p><strong>3. NGO Demand:</strong> Verified shelters, daily beneficiary headcount requirements, and dietary restrictions.</p>
+                            <p><strong>4. Road &amp; Traffic:</strong> Real-time city traffic congestion and EV food rescue vehicle GPS coordinates.</p>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-800/60 border border-slate-700/80 rounded-xl p-5 relative">
+                        <div class="w-8 h-8 rounded-lg bg-sky-500/20 text-sky-400 flex items-center justify-center font-bold mb-3">2</div>
+                        <h4 class="text-base font-bold text-sky-400 mb-2">PROCESSING</h4>
+                        <div class="text-xs text-slate-300 space-y-2">
+                            <p><strong>1. Source Prevention AI:</strong> Random Forest model forecasts daily footfalls to guide chefs on exact cooking quantities.</p>
+                            <p><strong>2. Automated Surplus Matching:</strong> Instant pairing algorithm matches surplus food quantity with nearby NGOs within 5 km.</p>
+                            <p><strong>3. Freshness Verification:</strong> Verifies temperature complies with FSSAI (&gt;60&deg;C hot or &lt;5&deg;C cold chain) before authorizing pickup.</p>
+                            <p><strong>4. Dynamic Multi-Stop Routing:</strong> TSP-TW solver generates fastest multi-pickup and drop-off path strictly within food expiry deadlines.</p>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-800/60 border border-slate-700/80 rounded-xl p-5">
+                        <div class="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold mb-3">3</div>
+                        <h4 class="text-base font-bold text-emerald-400 mb-2">OUTPUT</h4>
+                        <div class="text-xs text-slate-300 space-y-2">
+                            <p><strong>1. Driver Turn-by-Turn GPS:</strong> EV rescue vans dispatched with optimal pickup and delivery waypoints.</p>
+                            <p><strong>2. Wholesome Meals Delivered:</strong> Fresh, safe food served to underprivileged shelters before spoilage occurs.</p>
+                            <p><strong>3. Biomethanation Diversion:</strong> Inedible food scraps diverted to biodigesters, generating clean cooking gas.</p>
+                            <p><strong>4. Quantified Environmental Metrics:</strong> Real-time tracking of avoided landfill methane (CH<sub>4</sub>), CO<sub>2</sub>e reduction, and water savings.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-800 bg-slate-900/60 text-slate-400 text-xs py-4 px-4 lg:px-8 mt-8">
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-3 text-center md:text-left">
+            <div>
+                <span class="font-bold text-slate-200">FoodLoop AI Digital Solution</span> &bull;
+                Environmental Studies and E-Waste Management (BCS508) &bull; Sem V ISE/CSE
+            </div>
+            <div class="text-slate-400 flex items-center justify-center gap-4">
+                <span>Designed for VTU Academic Submission</span>
+                <span>&bull;</span>
+                <span class="text-emerald-400 font-semibold"><i class="fa-solid fa-check-double mr-1"></i> Interactive Working Prototype</span>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Application Script -->
+    <script>
+        const defaultRestaurants = [
+            { id: "REST-01", type: "restaurant", zone: "Indiranagar 100ft Road", name: "Royal Biryani Grand Banquet", lat: 12.9716, lng: 77.5946, qty: 42, food: "Veg Pulao + Paneer Curry", prep: "1:15 PM", expiry: "1 hr 45m", temp: 63.5, gas: 0.08, status: "available" },
+            { id: "REST-02", type: "restaurant", zone: "HAL 2nd Stage", name: "Green Leaf Gourmet Bistro", lat: 12.9760, lng: 77.6050, qty: 18, food: "Artisan Breads & Sandwiches", prep: "2:00 PM", expiry: "2 hrs 30m", temp: 4.2, gas: 0.05, status: "available" },
+            { id: "REST-03", type: "restaurant", zone: "MG Road Junction", name: "Taj Residency Banquet Hall", lat: 12.9680, lng: 77.5890, qty: 65, food: "Buffet Mixed Dishes + Rice", prep: "1:30 PM", expiry: "2 hrs 00m", temp: 62.0, gas: 0.09, status: "available" },
+            { id: "REST-04", type: "restaurant", zone: "CMH Road Commercial", name: "Spice Garden Family Restaurant", lat: 12.9785, lng: 77.5980, qty: 24, food: "Roti, Dal Tadka & Mix Veg", prep: "2:15 PM", expiry: "2 hrs 45m", temp: 65.1, gas: 0.06, status: "available" }
+        ];
+
+        const staticEntities = [
+            { id: "NGO-01", type: "ngo", zone: "Domlur Sector 2", name: "Aashraya Orphanage & Child Care", lat: 12.9640, lng: 77.6010, capacity: "120 residents", need: "80 hot meals tonight", contact: "+91 98450 12345" },
+            { id: "NGO-02", type: "ngo", zone: "Indiranagar Metro East", name: "Karuna Elderly Care Shelter", lat: 12.9810, lng: 77.6110, capacity: "65 residents", need: "50 soft/veg meals", contact: "+91 98450 67890" },
+            { id: "NGO-03", type: "ngo", zone: "Ulsoor Lake Perimeter", name: "Sneha Deep Community Night Shelter", lat: 12.9610, lng: 77.5910, capacity: "90 residents", need: "90 dinner meals", contact: "+91 98450 54321" },
+            { id: "BIO-01", type: "biogas", zone: "Ward 79 Bio-Hub", name: "Ward Decentralized Biomethanation Plant", lat: 12.9735, lng: 77.6180, capacity: "1,000 kg/day digester", output: "22.4 m\u00b3 Biogas + 144 kg Compost", status: "Active Digester (37\u00b0C)" }
+        ];
+
+        let entitiesData = JSON.parse(JSON.stringify(defaultRestaurants)).concat(staticEntities);
+        let selectedEntity = entitiesData[0];
+        let mapInstance = null;
+        let mapMarkers = {};
+        let routePolyline = null;
+        let vanMarker = null;
+        let vanAnimTimer = null;
+
+        let mealsRescuedCount = 1480;
+        let foodKgCount = 740;
+        let kitchenChartInstance = null;
+        let biogasChartInstance = null;
+        let missionTimer = null;
+
+        const missionStops = [
+            { stop: "START", location: "Indiranagar EV Rescue Hub", action: "Dispatch", item: "Insulated Crates Ready (65\u00b0C / 4\u00b0C)", window: "--", eta: "3:30 PM", temp: "64.0 \u00b0C" },
+            { stop: "01", location: "Royal Biryani Grand Banquet", action: "Pickup", item: "Veg Pulao + Paneer (42 kg / 84 meals)", window: "1 hr 45m left", eta: "3:42 PM", temp: "63.5 \u00b0C" },
+            { stop: "02", location: "Green Leaf Gourmet Bistro", action: "Pickup", item: "Fresh Breads & Sandwiches (18 kg / 36 meals)", window: "2 hrs 30m left", eta: "3:55 PM", temp: "4.2 \u00b0C" },
+            { stop: "03", location: "Aashraya Orphanage & Child Care", action: "Drop-off", item: "Deliver 35 kg hot meals", window: "Verified Safe", eta: "4:10 PM", temp: "62.8 \u00b0C" },
+            { stop: "04", location: "Karuna Elderly Care Shelter", action: "Drop-off", item: "Deliver 25 kg meals + Bakery", window: "Verified Safe", eta: "4:28 PM", temp: "62.1 \u00b0C" }
+        ];
+
+        function showToast(title, message, tone = "emerald") {
+            const container = document.getElementById('toast-container');
+            const colors = {
+                emerald: "border-emerald-500/40 bg-slate-900/95 text-emerald-300",
+                amber: "border-amber-500/40 bg-slate-900/95 text-amber-300",
+                sky: "border-sky-500/40 bg-slate-900/95 text-sky-300"
+            };
+            const icons = {
+                emerald: "fa-circle-check text-emerald-400",
+                amber: "fa-bolt text-amber-400",
+                sky: "fa-van-shuttle text-sky-400"
+            };
+            const toast = document.createElement('div');
+            toast.className = `pointer-events-auto toast-enter border ${colors[tone] || colors.emerald} rounded-xl p-3.5 shadow-2xl backdrop-blur flex items-start gap-3`;
+            toast.innerHTML = `
+                <i class="fa-solid ${icons[tone] || icons.emerald} text-base mt-0.5"></i>
+                <div class="flex-1 text-xs">
+                    <div class="font-bold text-slate-100">${title}</div>
+                    <div class="text-slate-300 mt-0.5 leading-snug">${message}</div>
+                </div>
+            `;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.3s ease';
+                setTimeout(() => toast.remove(), 300);
+            }, 4200);
+        }
+
+        function addActivityLog(text, badge = "INFO", badgeColor = "text-emerald-400") {
+            const log = document.getElementById('activity-log');
+            if (!log) return;
+            const now = new Date();
+            const ts = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            const row = document.createElement('div');
+            row.className = "flex items-center justify-between gap-2 text-[11px] bg-slate-900/80 px-2.5 py-1.5 rounded-lg border border-slate-800/80";
+            row.innerHTML = `
+                <div class="truncate text-slate-300"><span class="font-mono font-bold ${badgeColor} mr-1.5">[${badge}]</span>${text}</div>
+                <span class="font-mono text-slate-500 shrink-0">${ts}</span>
+            `;
+            log.prepend(row);
+        }
+
+        function updateImpactTicker() {
+            const methaneKg = Math.round(foodKgCount * 2.5);
+            const waterMillions = ((foodKgCount * 1500) / 1000000).toFixed(2);
+            document.getElementById('stat-meals').textContent = mealsRescuedCount.toLocaleString();
+            document.getElementById('stat-food-kg').textContent = foodKgCount.toLocaleString();
+            document.getElementById('stat-methane').textContent = methaneKg.toLocaleString();
+            document.getElementById('stat-water').textContent = `${waterMillions}M`;
+        }
+
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('bg-emerald-600', 'text-white', 'font-semibold');
+                btn.classList.add('text-slate-400');
+            });
+
+            document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`tab-btn-${tabId}`);
+            activeBtn.classList.remove('text-slate-400');
+            activeBtn.classList.add('bg-emerald-600', 'text-white', 'font-semibold');
+
+            if (tabId === 'rescue' && mapInstance) {
+                setTimeout(() => { mapInstance.invalidateSize(); }, 200);
+            }
+        }
+
+        function initMap() {
+            mapInstance = L.map('map').setView([12.9725, 77.6000], 14);
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+                attribution: '&copy; OpenStreetMap &copy; CARTO',
+                subdomains: 'abcd',
+                maxZoom: 19
+            }).addTo(mapInstance);
+            renderMarkers();
+        }
+
+        function renderMarkers() {
+            Object.values(mapMarkers).forEach(m => mapInstance.removeLayer(m));
+            mapMarkers = {};
+
+            entitiesData.forEach(item => {
+                let color = item.type === 'restaurant'
+                    ? (item.status === 'claimed' ? '#64748b' : '#f59e0b')
+                    : item.type === 'ngo' ? '#10b981' : '#0ea5e9';
+                let iconClass = item.type === 'restaurant' ? 'fa-utensils' : item.type === 'ngo' ? 'fa-hand-holding-heart' : 'fa-recycle';
+                let pulseClass = item.type === 'restaurant' && item.status === 'available' ? 'pulse-amber' : '';
+
+                const customIcon = L.divIcon({
+                    className: 'custom-food-marker',
+                    html: `
+                        <div style="background-color: ${color}; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; border: 2.5px solid #ffffff; box-shadow: 0 4px 8px rgba(0,0,0,0.35);" class="${pulseClass}">
+                            <i class="fa-solid ${iconClass}" style="color: white; font-size: 12px;"></i>
+                        </div>
+                    `,
+                    iconSize: [32, 32],
+                    iconAnchor: [16, 16]
+                });
+
+                const marker = L.marker([item.lat, item.lng], { icon: customIcon }).addTo(mapInstance);
+
+                let popupHtml = item.type === 'restaurant' ? `
+                    <div style="font-family: inherit; font-size: 12px; line-height: 1.45;">
+                        <strong style="color: #f59e0b; font-size: 13px;">${item.name}</strong><br>
+                        <span>Surplus: <strong style="color:#10b981">${item.qty} kg (~${item.qty * 2} meals)</strong></span><br>
+                        <span>Food: ${item.food}</span><br>
+                        <span>Safe Window: <strong style="color:#f87171">${item.expiry}</strong></span><br>
+                        <span>Status: <strong style="color:${item.status === 'claimed' ? '#94a3b8' : '#34d399'}">${item.status.toUpperCase()}</strong></span><br>
+                        <button onclick="selectEntity('${item.id}')" style="margin-top:6px; background:#d97706; color:white; border:none; padding:4px 9px; border-radius:5px; cursor:pointer; font-size:11px; font-weight:bold;">Inspect Surplus</button>
+                    </div>
+                ` : item.type === 'ngo' ? `
+                    <div style="font-family: inherit; font-size: 12px; line-height: 1.45;">
+                        <strong style="color: #10b981; font-size: 13px;">${item.name}</strong><br>
+                        <span>Shelter Need: <strong>${item.need}</strong></span><br>
+                        <span>Capacity: ${item.capacity}</span>
+                    </div>
+                ` : `
+                    <div style="font-family: inherit; font-size: 12px; line-height: 1.45;">
+                        <strong style="color: #38bdf8; font-size: 13px;">${item.name}</strong><br>
+                        <span>Capacity: ${item.capacity}</span><br>
+                        <span>Output: ${item.output}</span>
+                    </div>
+                `;
+
+                marker.bindPopup(popupHtml);
+                marker.on('click', () => { selectEntity(item.id); });
+                mapMarkers[item.id] = marker;
+            });
+        }
+
+        function selectEntity(id) {
+            const found = entitiesData.find(e => e.id === id);
+            if (!found) return;
+            selectedEntity = found;
+
+            document.getElementById('node-badge').textContent = selectedEntity.id;
+            document.getElementById('node-name').textContent = selectedEntity.name;
+            document.getElementById('node-zone').textContent = selectedEntity.zone;
+
+            const restPanel = document.getElementById('inspector-restaurant');
+            const otherPanel = document.getElementById('inspector-other');
+            const headerIcon = document.getElementById('node-header-icon');
+            const headerTitle = document.getElementById('node-header-title');
+
+            if (selectedEntity.type === 'restaurant') {
+                restPanel.classList.remove('hidden');
+                otherPanel.classList.add('hidden');
+                headerIcon.className = "fa-solid fa-utensils text-amber-400";
+                headerTitle.textContent = "Active Surplus Listing";
+
+                document.getElementById('node-qty').textContent = `${selectedEntity.qty} kg (~${selectedEntity.qty * 2} Meals)`;
+                document.getElementById('node-food').textContent = selectedEntity.food;
+                document.getElementById('node-prep-time').textContent = `${selectedEntity.prep} (Cooked Today)`;
+                document.getElementById('node-expiry').textContent = `${selectedEntity.expiry} remaining`;
+                const tempLabel = selectedEntity.temp < 10 ? `${selectedEntity.temp} \u00b0C (Cold Safe)` : `${selectedEntity.temp} \u00b0C (Hot Safe)`;
+                document.getElementById('node-temp').textContent = tempLabel;
+                document.getElementById('node-gas').textContent = `${selectedEntity.gas} ppm (Fresh Quality)`;
+
+                const claimBtn = document.getElementById('claim-btn');
+                const claimText = document.getElementById('claim-btn-text');
+                if (selectedEntity.status === 'claimed') {
+                    claimBtn.disabled = true;
+                    claimBtn.className = "w-full bg-slate-700 text-slate-400 font-bold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-2 cursor-not-allowed";
+                    claimText.textContent = "Already Claimed & Dispatched";
+                } else {
+                    claimBtn.disabled = false;
+                    claimBtn.className = "w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-2 transition shadow-lg shadow-emerald-600/20";
+                    claimText.textContent = "Claim & Dispatch Insulated Van";
+                }
+            } else {
+                restPanel.classList.add('hidden');
+                otherPanel.classList.remove('hidden');
+
+                if (selectedEntity.type === 'ngo') {
+                    headerIcon.className = "fa-solid fa-hand-holding-heart text-emerald-400";
+                    headerTitle.textContent = "Verified NGO Receiver";
+                    document.getElementById('other-label-1').textContent = "Tonight's Meal Need:";
+                    document.getElementById('other-val-1').textContent = selectedEntity.need;
+                    document.getElementById('other-label-2').textContent = "Shelter Capacity:";
+                    document.getElementById('other-val-2').textContent = selectedEntity.capacity;
+                    document.getElementById('other-label-3').textContent = "Coordinator Contact:";
+                    document.getElementById('other-val-3').textContent = selectedEntity.contact;
+                } else {
+                    headerIcon.className = "fa-solid fa-recycle text-sky-400";
+                    headerTitle.textContent = "Biomethanation Digester";
+                    document.getElementById('other-label-1').textContent = "Processing Capacity:";
+                    document.getElementById('other-val-1').textContent = selectedEntity.capacity;
+                    document.getElementById('other-label-2').textContent = "Clean Yield:";
+                    document.getElementById('other-val-2').textContent = selectedEntity.output;
+                    document.getElementById('other-label-3').textContent = "Digester Status:";
+                    document.getElementById('other-val-3').textContent = selectedEntity.status;
+                }
+            }
+
+            if (mapInstance) {
+                mapInstance.panTo([selectedEntity.lat, selectedEntity.lng], { animate: true, duration: 0.7 });
+            }
+        }
+
+        function renderSurplusTable() {
+            const tbody = document.getElementById('surplus-table-body');
+            tbody.innerHTML = '';
+
+            entitiesData.filter(e => e.type === 'restaurant').forEach(rest => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-800/60 cursor-pointer transition";
+                tr.onclick = () => selectEntity(rest.id);
+
+                const statusBadge = rest.status === 'claimed'
+                    ? `<span class="bg-slate-800 text-slate-400 px-2 py-0.5 rounded text-[10px] border border-slate-700">Claimed</span>`
+                    : `<span class="bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded text-[10px] border border-emerald-500/20 font-semibold">Live</span>`;
+
+                tr.innerHTML = `
+                    <td class="py-2.5 pr-2">
+                        <div class="font-semibold text-slate-200 truncate max-w-[120px]">${rest.name}</div>
+                        <div class="text-[10px] text-slate-400 truncate max-w-[120px]">${rest.food}</div>
+                    </td>
+                    <td class="py-2.5 font-bold text-emerald-400">${rest.qty} kg</td>
+                    <td class="py-2.5 font-mono text-rose-400 text-[11px]">${rest.expiry}</td>
+                    <td class="py-2.5 text-right">${statusBadge}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function claimSurplusAction() {
+            if (selectedEntity.type !== 'restaurant' || selectedEntity.status === 'claimed') return;
+            const ngoName = document.getElementById('ngo-select').value;
+            const mealsAdded = selectedEntity.qty * 2;
+
+            mealsRescuedCount += mealsAdded;
+            foodKgCount += selectedEntity.qty;
+            selectedEntity.status = "claimed";
+
+            updateImpactTicker();
+            renderSurplusTable();
+            renderMarkers();
+            selectEntity(selectedEntity.id);
+
+            showToast(
+                `Claim Confirmed (${selectedEntity.qty} kg)`,
+                `${mealsAdded} meals from ${selectedEntity.name} reserved for ${ngoName}. EV cold-chain van dispatched!`,
+                "emerald"
+            );
+            addActivityLog(`${selectedEntity.id} (${selectedEntity.qty} kg) claimed for ${ngoName}`, "CLAIM", "text-emerald-400");
+        }
+
+        function dispatchRescueRun() {
+            const routeCoords = [
+                [12.9725, 77.6000], // Rescue Hub
+                [12.9680, 77.5890], // Taj Residency
+                [12.9716, 77.5946], // Royal Biryani
+                [12.9785, 77.5980], // Spice Garden
+                [12.9760, 77.6050], // Green Leaf Bistro
+                [12.9810, 77.6110], // Karuna Shelter
+                [12.9640, 77.6010], // Aashraya Orphanage
+                [12.9610, 77.5910]  // Sneha Deep Shelter
+            ];
+
+            if (routePolyline) mapInstance.removeLayer(routePolyline);
+            if (vanMarker) mapInstance.removeLayer(vanMarker);
+            if (vanAnimTimer) clearInterval(vanAnimTimer);
+
+            routePolyline = L.polyline(routeCoords, {
+                color: '#10b981',
+                weight: 4,
+                opacity: 0.9,
+                dashArray: '8, 6'
+            }).addTo(mapInstance);
+
+            mapInstance.fitBounds(routePolyline.getBounds(), { padding: [45, 45] });
+
+            const vanIcon = L.divIcon({
+                className: 'ev-van-marker',
+                html: `<div style="background:#14b8a6; width:30px; height:30px; border-radius:50%; display:flex; align-items:center; justify-content:center; border:2px solid #fff; box-shadow:0 0 12px rgba(20,184,166,0.9);"><i class="fa-solid fa-van-shuttle" style="color:white; font-size:12px;"></i></div>`,
+                iconSize: [30, 30],
+                iconAnchor: [15, 15]
+            });
+
+            vanMarker = L.marker(routeCoords[0], { icon: vanIcon, zIndexOffset: 1000 }).addTo(mapInstance);
+            let seg = 0;
+            let step = 0;
+            const stepsPerSeg = 20;
+
+            vanAnimTimer = setInterval(() => {
+                if (seg >= routeCoords.length - 1) {
+                    clearInterval(vanAnimTimer);
+                    vanAnimTimer = null;
+                    showToast("EV Mission Complete", "All 149 kg surplus safely delivered within FSSAI window!", "emerald");
+                    addActivityLog("EV Van #KA-03-EV-7721 completed 8-stop delivery loop", "DONE", "text-teal-400");
+                    return;
+                }
+                const start = routeCoords[seg];
+                const end = routeCoords[seg + 1];
+                const t = step / stepsPerSeg;
+                const lat = start[0] + (end[0] - start[0]) * t;
+                const lng = start[1] + (end[1] - start[1]) * t;
+                vanMarker.setLatLng([lat, lng]);
+                step++;
+                if (step > stepsPerSeg) {
+                    step = 0;
+                    seg++;
+                }
+            }, 90);
+
+            showToast(
+                "EV Rescue Fleet Dispatched",
+                "TSP-TW solver routed Van #KA-03-EV-7721 across 4 restaurants and 3 NGO shelters (14.66 km).",
+                "sky"
+            );
+            addActivityLog("Dispatched EV Rescue Van #KA-03-EV-7721 on 14.66 km optimal TSP-TW loop", "ROUTE", "text-sky-400");
+        }
+
+        function simulateSurgeDonation() {
+            const taj = entitiesData.find(e => e.id === 'REST-03');
+            if (taj) {
+                taj.qty = 85;
+                taj.status = "available";
+                taj.expiry = "1 hr 30m";
+            }
+            renderMarkers();
+            renderSurplusTable();
+            selectEntity('REST-03');
+            showToast(
+                "Banquet Surplus Surge Alert",
+                "Taj Residency Banquet declared 85 kg (~170 hot meals). Nearest NGO shelters notified!",
+                "amber"
+            );
+            addActivityLog("SURGE: Taj Residency Banquet logged 85 kg surplus via HX711 scale", "SURGE", "text-amber-400");
+        }
+
+        function resetRescueData() {
+            if (vanAnimTimer) clearInterval(vanAnimTimer);
+            if (routePolyline) mapInstance.removeLayer(routePolyline);
+            if (vanMarker) mapInstance.removeLayer(vanMarker);
+
+            entitiesData = JSON.parse(JSON.stringify(defaultRestaurants)).concat(staticEntities);
+            mealsRescuedCount = 1480;
+            foodKgCount = 740;
+            updateImpactTicker();
+            renderMarkers();
+            renderSurplusTable();
+            selectEntity('REST-01');
+            mapInstance.setView([12.9725, 77.6000], 14);
+            showToast("Grid Reset", "Restaurant surplus queue and EV fleet restored to baseline.", "sky");
+            addActivityLog("Grid state reset to baseline telemetry", "RESET", "text-slate-400");
+        }
+
+        function updateKitchenForecast() {
+            const dayFactor = parseFloat(document.getElementById('sim-day').value);
+            const weatherFactor = parseFloat(document.getElementById('sim-weather').value);
+            const eventFactor = parseFloat(document.getElementById('sim-event').value);
+            const convPrep = parseInt(document.getElementById('sim-cap').value, 10);
+
+            document.getElementById('sim-cap-label').textContent = `${convPrep} portions`;
+
+            const demandRatio = Math.min(0.96, Math.max(0.48, 0.78 * dayFactor * weatherFactor * eventFactor));
+            const actualOrders = Math.round(convPrep * demandRatio);
+            const convWastePortions = Math.max(0, convPrep - actualOrders);
+            const convWasteKg = (convWastePortions * 0.5).toFixed(1);
+            const convCost = Math.round(convWastePortions * 70);
+            const convCarbon = (convWastePortions * 0.5 * 2.5).toFixed(1);
+
+            const aiBuffer = Math.max(6, Math.round(actualOrders * 0.05));
+            const aiPrep = actualOrders + aiBuffer;
+            const aiWastePortions = aiPrep - actualOrders;
+            const aiWasteKg = (aiWastePortions * 0.5).toFixed(1);
+
+            const reductionPct = convWastePortions > 0
+                ? (((convWastePortions - aiWastePortions) / convWastePortions) * 100).toFixed(1)
+                : "0.0";
+            const savedInr = Math.max(0, (convWastePortions - aiWastePortions) * 70);
+            const savedCarbon = Math.max(0, ((convWastePortions - aiWastePortions) * 0.5 * 2.5)).toFixed(1);
+
+            document.getElementById('conv-title').textContent = `Unassisted "Gut Feeling" Prep (${convPrep} Portions)`;
+            document.getElementById('conv-orders').textContent = `${actualOrders} Orders`;
+            document.getElementById('conv-waste').textContent = `${convWastePortions} Portions (${convWasteKg} kg)`;
+            document.getElementById('conv-cost').textContent = `\u20b9${convCost.toLocaleString()} / day`;
+            document.getElementById('conv-carbon').innerHTML = `${convCarbon} kg CO<sub>2</sub>e`;
+
+            document.getElementById('ai-title').textContent = `AI ML-Driven Dynamic Prep (${aiPrep} Portions)`;
+            document.getElementById('ai-orders').textContent = `${actualOrders} Orders`;
+            document.getElementById('ai-waste').textContent = `${aiWastePortions} Portions (${aiWasteKg} kg)`;
+            document.getElementById('ai-saved').textContent = `\u20b9${savedInr.toLocaleString()} saved`;
+            document.getElementById('ai-carbon').innerHTML = `${savedCarbon} kg CO<sub>2</sub>e`;
+            document.getElementById('ai-reduction-badge').textContent = `-${reductionPct}% Waste`;
+        }
+
+        function renderLogisticsTable(activeIdx = -1) {
+            const tbody = document.getElementById('logistics-table-body');
+            tbody.innerHTML = '';
+            missionStops.forEach((row, idx) => {
+                const isDone = activeIdx > idx;
+                const isCurrent = activeIdx === idx;
+                const stateBadge = isDone
+                    ? `<span class="bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 px-2 py-0.5 rounded text-[10px] font-semibold">Completed</span>`
+                    : isCurrent
+                    ? `<span class="bg-amber-500/20 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded text-[10px] font-semibold animate-pulse">In Progress</span>`
+                    : `<span class="bg-slate-800 text-slate-400 border border-slate-700 px-2 py-0.5 rounded text-[10px]">Scheduled</span>`;
+
+                const actionColor = row.action === 'Pickup' ? 'text-amber-400' : row.action === 'Drop-off' ? 'text-emerald-400' : 'text-slate-400';
+                const tr = document.createElement('tr');
+                tr.className = isCurrent ? "bg-emerald-950/30" : "hover:bg-slate-800/40";
+                tr.innerHTML = `
+                    <td class="p-3 font-mono font-bold text-slate-300">${row.stop}</td>
+                    <td class="p-3 font-semibold text-slate-200">${row.location}</td>
+                    <td class="p-3 font-bold ${actionColor}">${row.action}</td>
+                    <td class="p-3 text-slate-200">${row.item}</td>
+                    <td class="p-3 text-slate-300 font-medium">${row.window}</td>
+                    <td class="p-3 font-mono text-emerald-400">${row.eta}</td>
+                    <td class="p-3 text-right">${stateBadge}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function simulateColdChainMission() {
+            if (missionTimer) clearInterval(missionTimer);
+            let idx = 0;
+            const btn = document.getElementById('btn-sim-mission');
+            const pill = document.getElementById('mission-status-pill');
+            const bar = document.getElementById('mission-progress-bar');
+            const tempEl = document.getElementById('coldchain-live-temp');
+
+            btn.disabled = true;
+            btn.classList.add('opacity-60');
+
+            missionTimer = setInterval(() => {
+                if (idx >= missionStops.length) {
+                    clearInterval(missionTimer);
+                    missionTimer = null;
+                    renderLogisticsTable(missionStops.length + 1);
+                    bar.style.width = "100%";
+                    pill.textContent = "Mission Complete | 100% FSSAI Safe";
+                    btn.disabled = false;
+                    btn.classList.remove('opacity-60');
+                    showToast("Cold-Chain Verification Passed", "All stops delivered with zero temperature breach.", "emerald");
+                    return;
+                }
+                const stop = missionStops[idx];
+                renderLogisticsTable(idx);
+                bar.style.width = `${Math.round(((idx + 1) / missionStops.length) * 100)}%`;
+                pill.textContent = `Stop ${stop.stop}: ${stop.location}`;
+                tempEl.innerHTML = `${stop.temp} <span class="text-xs text-emerald-400 font-normal">(FSSAI Safe)</span>`;
+                idx++;
+            }, 950);
+        }
+
+        function updateBiogasSim() {
+            const scraps = parseInt(document.getElementById('bio-slider').value, 10);
+            const biogasM3 = (scraps * 0.07).toFixed(1);
+            const lpgKg = (scraps * 0.0306).toFixed(1);
+            const fertilizerKg = Math.round(scraps * 0.45);
+            const co2eSaved = Math.round(scraps * 2.5);
+            const kwh = (parseFloat(biogasM3) * 2.0).toFixed(1);
+
+            document.getElementById('bio-input-kg').textContent = scraps;
+            document.getElementById('bio-scraps-val').textContent = `${scraps} kg`;
+            document.getElementById('bio-gas-val').innerHTML = `${biogasM3} m&sup3;`;
+            document.getElementById('bio-lpg-sub').textContent = `Equivalent to ${lpgKg} kg LPG`;
+            document.getElementById('bio-fert-val').textContent = `${fertilizerKg} kg`;
+            document.getElementById('bio-co2-val').innerHTML = `${co2eSaved.toLocaleString()} kg CO<sub>2</sub>e`;
+            document.getElementById('bio-kwh-sub').textContent = `~${kwh} kWh clean energy`;
+        }
+
+        function initCharts() {
+            // Chart 1: Daily Rescue Trend
+            new Chart(document.getElementById('chart-rescue-trend').getContext('2d'), {
+                type: 'line',
+                data: {
+                    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+                    datasets: [{
+                        label: 'Meals Rescued',
+                        data: [820, 940, 1100, 1050, 1680, 2150, 1980],
+                        borderColor: '#10b981',
+                        backgroundColor: 'rgba(16, 185, 129, 0.12)',
+                        fill: true,
+                        tension: 0.35
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { grid: { color: '#1e293b' }, ticks: { color: '#94a3b8', font: { size: 10 } } },
+                        y: { grid: { color: '#1e293b' }, ticks: { color: '#94a3b8', font: { size: 10 } } }
+                    }
+                }
+            });
+
+            // Chart 2: Methane Avoided
+            new Chart(document.getElementById('chart-methane-avoided').getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+                    datasets: [{
+                        label: 'kg CO2e Avoided',
+                        data: [1025, 1175, 1375, 1312, 2100, 2687, 2475],
+                        backgroundColor: '#0ea5e9',
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { grid: { color: '#1e293b' }, ticks: { color: '#94a3b8', font: { size: 10 } } },
+                        y: { grid: { color: '#1e293b' }, ticks: { color: '#94a3b8', font: { size: 10 } } }
+                    }
+                }
+            });
+
+            // Chart 3: Waste Stream Breakdown
+            new Chart(document.getElementById('chart-waste-breakdown').getContext('2d'), {
+                type: 'doughnut',
+                data: {
+                    labels: ['Cooked Buffet (Rescued)', 'Bakery & Packaged', 'Kitchen Prep Scraps (Biogas)', 'Spoiled (Compost)'],
+                    datasets: [{
+                        data: [62, 18, 14, 6],
+                        backgroundColor: ['#10b981', '#f59e0b', '#0ea5e9', '#ef4444'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom', labels: { color: '#94a3b8', boxWidth: 10, font: { size: 9 } } }
+                    }
+                }
+            });
+
+            // Chart 4: Kitchen Weekly Comparison
+            kitchenChartInstance = new Chart(document.getElementById('chart-kitchen-comparison').getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+                    datasets: [
+                        {
+                            label: 'Conventional Guesswork Waste (kg)',
+                            data: [52, 48, 55, 50, 75, 90, 85],
+                            backgroundColor: 'rgba(244, 63, 94, 0.75)',
+                            borderRadius: 4
+                        },
+                        {
+                            label: 'FoodLoop AI Optimized Waste (kg)',
+                            data: [8, 5.5, 9, 7, 14, 16, 12],
+                            backgroundColor: 'rgba(16, 185, 129, 0.85)',
+                            borderRadius: 4
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { labels: { color: '#cbd5e1', font: { size: 11 } } }
+                    },
+                    scales: {
+                        x: { grid: { color: '#1e293b' }, ticks: { color: '#94a3b8' } },
+                        y: { grid: { color: '#1e293b' }, ticks: { color: '#94a3b8' } }
+                    }
+                }
+            });
+
+            // Chart 5: Biogas Monthly Yield
+            biogasChartInstance = new Chart(document.getElementById('chart-biogas-yield').getContext('2d'), {
+                type: 'line',
+                data: {
+                    labels: ['Week 1', 'Week 2', 'Week 3', 'Week 4'],
+                    datasets: [
+                        {
+                            label: 'Biogas Generated (m\u00b3)',
+                            data: [142, 158, 171, 189],
+                            borderColor: '#10b981',
+                            backgroundColor: 'rgba(16, 185, 129, 0.12)',
+                            fill: true,
+                            tension: 0.35
+                        },
+                        {
+                            label: 'Fossil LPG Replaced (kg)',
+                            data: [62, 69, 75, 83],
+                            borderColor: '#f59e0b',
+                            backgroundColor: 'rgba(245, 158, 11, 0.08)',
+                            fill: true,
+                            tension: 0.35
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { labels: { color: '#cbd5e1', font: { size: 11 } } }
+                    },
+                    scales: {
+                        x: { grid: { color: '#1e293b' }, ticks: { color: '#94a3b8' } },
+                        y: { grid: { color: '#1e293b' }, ticks: { color: '#94a3b8' } }
+                    }
+                }
+            });
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            initMap();
+            renderSurplusTable();
+            renderLogisticsTable(-1);
+            selectEntity('REST-01');
+            updateImpactTicker();
+            updateKitchenForecast();
+            updateBiogasSim();
+            initCharts();
+            addActivityLog("IoT Smart Container grid initialized (4 kitchens, 3 NGOs, 1 biodigester)", "SYNC", "text-emerald-400");
+        });
+    </script>
+</body>
+</html>
